@@ -1,5 +1,6 @@
 import { PackagePlus, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { ProductInput } from '../hooks/useBazaarStore';
 import type { Product } from '../types';
 import { formatToman, parseNumericInput } from '../utils/formatters';
@@ -8,7 +9,7 @@ interface ProductModalProps {
   open: boolean;
   editingProduct: Product | null;
   onClose: () => void;
-  onSave: (data: ProductInput, editingId?: string) => void;
+  onSave: (data: ProductInput, editingId?: string) => Promise<void> | void;
 }
 
 const DEFAULT_CATEGORIES = [
@@ -31,23 +32,29 @@ export function ProductModal({
   const [name, setName] = useState('');
   const [persianName, setPersianName] = useState('');
   const [brand, setBrand] = useState('');
+  const [model, setModel] = useState('');
   const [category, setCategory] = useState(DEFAULT_CATEGORIES[0]);
   const [sku, setSku] = useState('');
+  const [specifications, setSpecifications] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [stock, setStock] = useState('5');
   const [lowStockThreshold, setLowStockThreshold] = useState('3');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError('');
+    setSaving(false);
     if (editingProduct) {
       setName(editingProduct.name);
       setPersianName(editingProduct.persianName);
       setBrand(editingProduct.brand);
+      setModel(editingProduct.model);
       setCategory(editingProduct.category);
       setSku(editingProduct.sku);
+      setSpecifications(editingProduct.specifications);
       setPurchasePrice(String(editingProduct.purchasePrice));
       setSellingPrice(String(editingProduct.sellingPrice));
       setStock(String(editingProduct.stock));
@@ -56,8 +63,10 @@ export function ProductModal({
       setName('');
       setPersianName('');
       setBrand('');
+      setModel('');
       setCategory(DEFAULT_CATEGORIES[0]);
       setSku('');
+      setSpecifications('');
       setPurchasePrice('');
       setSellingPrice('');
       setStock('5');
@@ -80,23 +89,26 @@ export function ProductModal({
   const parsedSelling = parseNumericInput(sellingPrice);
   const unitProfit = parsedSelling - parsedPurchase;
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!persianName.trim() || !name.trim()) {
       setError('لطفاً هم نام فارسی و هم نام انگلیسی/مدل محصول را وارد کنید.');
       return;
     }
-    if (parsedPurchase <= 0 || parsedSelling <= 0) {
-      setError('قیمت خرید و قیمت فروش باید بیشتر از صفر باشند.');
+    if (parsedPurchase <= 0 || parsedSelling < 0) {
+      setError('قیمت خرید باید بیشتر از صفر و قیمت فروش غیرمنفی باشد.');
       return;
     }
-    onSave(
+    setSaving(true);
+    await onSave(
       {
         name,
         persianName,
         brand,
+        model,
         category,
         sku,
+        specifications,
         purchasePrice: parsedPurchase,
         sellingPrice: parsedSelling,
         stock: Math.max(0, Math.floor(parseNumericInput(stock))),
@@ -104,12 +116,13 @@ export function ProductModal({
       },
       editingProduct?.id
     );
+    setSaving(false);
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
     >
@@ -124,7 +137,7 @@ export function ProductModal({
                 {editingProduct ? 'ویرایش محصول' : 'اضافه کردن محصول جدید'}
               </h2>
               <p className="text-xs text-slate-500">
-                اطلاعات کالا و قیمت‌ها را برای نمایش در فروشگاه وارد کنید.
+                اطلاعات کالا و مشخصات فنی را برای تطبیق دقیق قیمت بازار وارد کنید.
               </p>
             </div>
           </div>
@@ -155,13 +168,13 @@ export function ProductModal({
                 value={persianName}
                 onChange={(e) => setPersianName(e.target.value)}
                 placeholder="مثلاً: ماوس گیمینگ لاجیتک G102"
-                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400"
+                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-slate-800"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                نام فنی / مدل (انگلیسی) *
+                نام فنی (انگلیسی) *
               </label>
               <input
                 type="text"
@@ -169,27 +182,35 @@ export function ProductModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Logitech G102 Lightsync"
-                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800 placeholder:text-slate-400"
+                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                برند
-              </label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">برند</label>
               <input
                 type="text"
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder="Logitech, Samsung, ..."
-                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400"
+                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-slate-800"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                دسته‌بندی
-              </label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">مدل دقیق</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder="G102 / K552 / 990 EVO"
+                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">دسته‌بندی</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -204,6 +225,18 @@ export function ProductModal({
             </div>
 
             <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">کد کالا (SKU)</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="BG-1020"
+                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
+              />
+            </div>
+
+            <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-700">
                 قیمت خرید (تومان) *
               </label>
@@ -214,13 +247,13 @@ export function ProductModal({
                 value={purchasePrice}
                 onChange={(e) => setPurchasePrice(e.target.value)}
                 placeholder="920000"
-                className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800 placeholder:text-slate-400"
+                className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                قیمت فروش (تومان) *
+                قیمت فروش (تومان)
               </label>
               <input
                 type="text"
@@ -229,14 +262,12 @@ export function ProductModal({
                 value={sellingPrice}
                 onChange={(e) => setSellingPrice(e.target.value)}
                 placeholder="1150000"
-                className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800 placeholder:text-slate-400"
+                className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                موجودی فعلی (عدد)
-              </label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">موجودی فعلی</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -248,30 +279,28 @@ export function ProductModal({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                کد کالا (SKU)
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={sku}
-                onChange={(e) => setSku(e.target.value)}
-                placeholder="BG-1020"
-                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800 placeholder:text-slate-400"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                آستانه هشدار موجودی کم
-              </label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">آستانه هشدار موجودی</label>
               <input
                 type="text"
                 inputMode="numeric"
                 dir="ltr"
                 value={lowStockThreshold}
                 onChange={(e) => setLowStockThreshold(e.target.value)}
-                className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800 sm:w-44"
+                className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                مشخصات فنی (برای تطبیق دقیق‌تر بازار — مثلاً: 1TB NVMe PCIe 4.0)
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={specifications}
+                onChange={(e) => setSpecifications(e.target.value)}
+                placeholder="1TB, DDR4 3200MHz, RGB, 8000 DPI..."
+                className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
               />
             </div>
           </div>
@@ -299,13 +328,15 @@ export function ProductModal({
             </button>
             <button
               type="submit"
-              className="fab-blue rounded-full px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.01]"
+              disabled={saving}
+              className="fab-blue rounded-full px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.01] disabled:opacity-50"
             >
-              {editingProduct ? 'ذخیره تغییرات' : 'افزودن محصول'}
+              {saving ? 'در حال ذخیره...' : editingProduct ? 'ذخیره تغییرات' : 'افزودن محصول'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

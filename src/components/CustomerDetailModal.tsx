@@ -148,7 +148,10 @@ export function CustomerDetailModal({ customer, onClose }: CustomerDetailModalPr
                         className="flex items-center justify-between gap-3"
                       >
                         <span className="truncate font-medium text-slate-700">
-                          {item.productName} × {formatNumber(item.quantity)}
+                          <bdi>{item.productName}</bdi>{' '}
+                          <span className="whitespace-nowrap text-slate-500">
+                            × {formatNumber(item.quantity)}
+                          </span>
                         </span>
                         <span className="tabular-nums shrink-0 text-slate-500">
                           {formatToman(item.unitSalePrice * item.quantity)}

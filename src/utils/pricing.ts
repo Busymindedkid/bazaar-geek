@@ -45,14 +45,13 @@ export function roundPrice(price: number, step: RoundingStep): number {
   return Math.round(price / step) * step;
 }
 
-export function getMarketStats(product: Product): {
+export function getMarketStats(marketPrices: number[]): {
   average: number | null;
   min: number | null;
   max: number | null;
   median: number | null;
 } {
-  const prices = product.marketSamples
-    .map((sample) => sample.price)
+  const prices = marketPrices
     .filter((p) => Number.isFinite(p) && p > 0)
     .sort((a, b) => a - b);
 
@@ -71,11 +70,12 @@ export function getMarketStats(product: Product): {
 }
 
 export function calculateSuggestedPrice(
-  product: Product,
-  settings: PricingSettings
+  product: Pick<Product, 'purchasePrice' | 'sellingPrice'>,
+  settings: PricingSettings,
+  marketPrices: number[] = []
 ): PricingCalculationResult {
   const cost = Math.max(0, product.purchasePrice);
-  const stats = getMarketStats(product);
+  const stats = getMarketStats(marketPrices);
 
   let marketAnchor: number | null = null;
   if (stats.average !== null && stats.min !== null && stats.median !== null) {

@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { CustomerDetailModal } from '../components/CustomerDetailModal';
 import { GlassCard } from '../components/GlassCard';
 import type { NewCustomerInput } from '../hooks/useBazaarStore';
+import { api } from '../services/api';
 import type { CustomerCategory, CustomerSummary } from '../types';
 import {
   formatNumber,
@@ -21,7 +22,8 @@ import {
 
 interface CustomersPageProps {
   customers: CustomerSummary[];
-  onAddCustomer: (input: NewCustomerInput) => unknown;
+  canCreate: boolean;
+  onAddCustomer: (input: NewCustomerInput) => Promise<unknown> | unknown;
 }
 
 const CATEGORY_BADGES: Record<CustomerCategory, string> = {
@@ -31,15 +33,14 @@ const CATEGORY_BADGES: Record<CustomerCategory, string> = {
   جدید: 'bg-emerald-100/90 text-emerald-700 border-emerald-200/80',
 };
 
-export function CustomersPage({ customers, onAddCustomer }: CustomersPageProps) {
+export function CustomersPage({ customers, canCreate, onAddCustomer }: CustomersPageProps) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | CustomerCategory>('all');
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
 
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
-  const [newCategory, setNewCategory] = useState<CustomerCategory>('جدید');
   const [newNote, setNewNote] = useState('');
 
   const filteredCustomers = useMemo(() => {
@@ -57,27 +58,30 @@ export function CustomersPage({ customers, onAddCustomer }: CustomersPageProps) 
     });
   }, [customers, search, categoryFilter]);
 
-  const selectedCustomer = useMemo(
-    () => customers.find((c) => c.id === selectedCustomerId) ?? null,
-    [customers, selectedCustomerId]
-  );
+  const openDetails = async (customer: CustomerSummary) => {
+    setSelectedCustomer(customer);
+    try {
+      const detail = await api.customers.detail(customer.id);
+      setSelectedCustomer(detail);
+    } catch {
+      // Keep summary view open if detail fetch fails
+    }
+  };
 
   const totalRevenue = customers.reduce((sum, c) => sum + c.totalSpent, 0);
   const totalProfit = customers.reduce((sum, c) => sum + c.totalProfit, 0);
   const vipCount = customers.filter((c) => c.category === 'VIP').length;
 
-  const handleAddSubmit = (event: FormEvent) => {
+  const handleAddSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const created = onAddCustomer({
+    const created = await onAddCustomer({
       name: newName,
       phone: newPhone,
-      category: newCategory,
       note: newNote,
     });
     if (created) {
       setNewName('');
       setNewPhone('');
-      setNewCategory('جدید');
       setNewNote('');
       setShowAddForm(false);
     }
@@ -95,14 +99,16 @@ export function CustomersPage({ customers, onAddCustomer }: CustomersPageProps) 
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm(true)}
-          className="fab-blue inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.02]"
-        >
-          <UserPlus className="h-4 w-4" />
-          افزودن مشتری جدید
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => setShowAddForm(true)}
+            className="fab-blue inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.02]"
+          >
+            <UserPlus className="h-4 w-4" />
+            افزودن مشتری جدید
+          </button>
+        )}
       </div>
 
       {/* Summary Cards */}
@@ -223,7 +229,7 @@ export function CustomersPage({ customers, onAddCustomer }: CustomersPageProps) 
 
             <button
               type="button"
-              onClick={() => setSelectedCustomerId(customer.id)}
+              onClick={() => openDetails(customer)}
               className="mt-4 flex w-full items-center justify-between rounded-2xl border border-white/85 bg-white/75 px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-white hover:text-[#2d52c4]"
             >
               <span>مشاهده جزئیات و تاریخچه خرید</span>
@@ -285,21 +291,9 @@ export function CustomersPage({ customers, onAddCustomer }: CustomersPageProps) 
                   className="soft-input tabular-nums w-full rounded-2xl px-3.5 py-2.5 text-left text-sm text-slate-800"
                 />
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                  دسته‌بندی مشتری
-                </label>
-                <select
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value as CustomerCategory)}
-                  className="soft-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-slate-800"
-                >
-                  <option value="جدید">جدید</option>
-                  <option value="عادی">عادی</option>
-                  <option value="وفادار">وفادار</option>
-                  <option value="VIP">VIP</option>
-                </select>
-              </div>
+              <p className="rounded-xl bg-sky-50/75 px-3 py-2 text-[11px] text-slate-600">
+                دسته‌بندی مشتری (جدید، عادی، وفادار، VIP) به‌صورت خودکار در Backend بر اساس مدت عضویت، تعداد خرید و مجموع سود محاسبه می‌شود.
+              </p>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">
                   یادداشت (اختیاری)
@@ -335,7 +329,7 @@ export function CustomersPage({ customers, onAddCustomer }: CustomersPageProps) 
 
       <CustomerDetailModal
         customer={selectedCustomer}
-        onClose={() => setSelectedCustomerId(null)}
+        onClose={() => setSelectedCustomer(null)}
       />
     </main>
   );

@@ -6,13 +6,14 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import type { PageId } from '../types';
+import type { AuthUser, PageId } from '../types';
 import { AccountPopover } from './AccountPopover';
 
 interface AppHeaderProps {
+  user: AuthUser;
   activePage: PageId;
   onNavigate: (page: PageId) => void;
-  onResetDemoData: () => void;
+  onLogout: () => void;
   totalProducts: number;
   totalSales: number;
 }
@@ -26,9 +27,10 @@ const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof Home }> = [
 ];
 
 export function AppHeader({
+  user,
   activePage,
   onNavigate,
-  onResetDemoData,
+  onLogout,
   totalProducts,
   totalSales,
 }: AppHeaderProps) {
@@ -40,7 +42,8 @@ export function AppHeader({
         {/* Right in RTL: Account button matching the reference */}
         <div className="justify-self-start">
           <AccountPopover
-            onResetDemoData={onResetDemoData}
+            user={user}
+            onLogout={onLogout}
             totalProducts={totalProducts}
             totalSales={totalSales}
           />

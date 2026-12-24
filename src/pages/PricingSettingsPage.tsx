@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { GlassCard } from '../components/GlassCard';
-import { DEFAULT_PRICING_SETTINGS } from '../data/mockData';
+import { MarketAiSettingsCard } from '../components/MarketAiSettingsCard';
+import { UsersManagementCard } from '../components/UsersManagementCard';
 import type {
   MarketReferenceStrategy,
   PricingMode,
@@ -25,9 +26,21 @@ import {
 interface PricingSettingsPageProps {
   settings: PricingSettings;
   sampleProduct: Product | null;
-  onSave: (next: PricingSettings) => void;
+  isAdmin: boolean;
+  onSave: (next: PricingSettings) => Promise<void> | void;
   onOpenAiPricing: () => void;
+  onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
+
+const DEFAULT_RULES: PricingSettings = {
+  mode: 'manual',
+  fixedMarkupPercent: 20,
+  marketStrategy: 'average',
+  marketAdjustmentPercent: 0,
+  combinedMarkupWeight: 50,
+  minMarginPercent: 10,
+  roundingStep: 10000,
+};
 
 const MODE_ORDER: PricingMode[] = [
   'manual',
@@ -46,8 +59,10 @@ const ROUNDING_OPTIONS: Array<{ value: RoundingStep; label: string }> = [
 export function PricingSettingsPage({
   settings,
   sampleProduct,
+  isAdmin,
   onSave,
   onOpenAiPricing,
+  onNotify,
 }: PricingSettingsPageProps) {
   const [draft, setDraft] = useState<PricingSettings>(settings);
 
@@ -57,7 +72,7 @@ export function PricingSettingsPage({
 
   const previewResult = useMemo(() => {
     if (!sampleProduct) return null;
-    return calculateSuggestedPrice(sampleProduct, draft);
+    return calculateSuggestedPrice(sampleProduct, draft, []);
   }, [sampleProduct, draft]);
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(settings);
@@ -74,24 +89,26 @@ export function PricingSettingsPage({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setDraft(DEFAULT_PRICING_SETTINGS)}
-            className="glass-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-white/90"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            مقادیر پیش‌فرض
-          </button>
-          <button
-            type="button"
-            onClick={() => onSave(draft)}
-            className="fab-blue inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.02]"
-          >
-            <Save className="h-4 w-4" />
-            ذخیره تنظیمات
-          </button>
-        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setDraft(DEFAULT_RULES)}
+              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-white/90"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              مقادیر پیش‌فرض (دستی)
+            </button>
+            <button
+              type="button"
+              onClick={() => onSave(draft)}
+              className="fab-blue inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.02]"
+            >
+              <Save className="h-4 w-4" />
+              ذخیره تنظیمات
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Pricing Mode Selector */}
@@ -358,6 +375,14 @@ export function PricingSettingsPage({
           </div>
         </GlassCard>
       </div>
+
+      {/* Admin-only Market Source / AI Provider & RBAC Users Management */}
+      {isAdmin && (
+        <div className="mt-6 space-y-5">
+          <MarketAiSettingsCard onNotify={onNotify} />
+          <UsersManagementCard onNotify={onNotify} />
+        </div>
+      )}
     </main>
   );
 }

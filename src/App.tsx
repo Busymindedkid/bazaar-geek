@@ -8,6 +8,7 @@ import { useBazaarStore, type ProductInput } from './hooks/useBazaarStore';
 import { AiPricingPage } from './pages/AiPricingPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
 import { PricingSettingsPage } from './pages/PricingSettingsPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { SalesHistoryPage } from './pages/SalesHistoryPage';
@@ -17,12 +18,34 @@ export function App() {
   const store = useBazaarStore();
   const [activePage, setActivePage] = useState<PageId>('home');
 
-  // Shared modal states
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [saleModalOpen, setSaleModalOpen] = useState(false);
   const [saleProductId, setSaleProductId] = useState<string | null>(null);
-  const [pricingProductId, setPricingProductId] = useState<string | null>('prod-g102');
+  const [pricingProductId, setPricingProductId] = useState<string | null>(null);
+
+  if (store.authChecking) {
+    return (
+      <AmbientBackground>
+        <div className="flex min-h-screen items-center justify-center text-sm font-medium text-slate-600">
+          در حال بررسی وضعیت ورود...
+        </div>
+      </AmbientBackground>
+    );
+  }
+
+  if (!store.user) {
+    return (
+      <>
+        <LoginPage onLoginSuccess={(u) => store.setUser(u)} />
+        <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
+      </>
+    );
+  }
+
+  const canCreate = store.hasPermission('create');
+  const canDelete = store.hasPermission('delete');
+  const isAdmin = store.hasPermission('admin');
 
   const openAddProduct = () => {
     setEditingProduct(null);
@@ -34,11 +57,11 @@ export function App() {
     setProductModalOpen(true);
   };
 
-  const handleSaveProduct = (data: ProductInput, editingId?: string) => {
+  const handleSaveProduct = async (data: ProductInput, editingId?: string) => {
     if (editingId) {
-      store.updateProduct(editingId, data);
+      await store.updateProduct(editingId, data);
     } else {
-      store.addProduct(data);
+      await store.addProduct(data);
     }
   };
 
@@ -55,9 +78,10 @@ export function App() {
   return (
     <AmbientBackground>
       <AppHeader
+        user={store.user}
         activePage={activePage}
         onNavigate={setActivePage}
-        onResetDemoData={store.resetDemoData}
+        onLogout={store.logout}
         totalProducts={store.stats.totalProducts}
         totalSales={store.stats.totalSales}
       />
@@ -76,12 +100,16 @@ export function App() {
       {activePage === 'products' && (
         <ProductsPage
           products={store.products}
+          canCreate={canCreate}
+          canDelete={canDelete}
           onAddProduct={openAddProduct}
           onEditProduct={openEditProduct}
           onDeleteProduct={store.deleteProduct}
           onAdjustStock={store.adjustStock}
           onOpenPricing={openPricingForProduct}
           onOpenSale={openSaleForProduct}
+          onRefresh={store.refreshAllData}
+          onNotify={store.notify}
         />
       )}
 
@@ -90,15 +118,17 @@ export function App() {
           products={store.products}
           pricingSettings={store.pricingSettings}
           selectedProductId={pricingProductId}
+          canApply={canCreate}
           onSelectProduct={setPricingProductId}
-          onApplySellingPrice={store.updateProductSellingPrice}
+          onApplySellingPrice={store.applyProductSellingPrice}
           onOpenSettings={() => setActivePage('settings')}
         />
       )}
 
       {activePage === 'customers' && (
         <CustomersPage
-          customers={store.customerSummaries}
+          customers={store.customers}
+          canCreate={canCreate}
           onAddCustomer={store.addCustomer}
         />
       )}
@@ -118,8 +148,10 @@ export function App() {
             store.products[0] ??
             null
           }
+          isAdmin={isAdmin}
           onSave={store.updatePricingSettings}
           onOpenAiPricing={() => setActivePage('ai-pricing')}
+          onNotify={store.notify}
         />
       )}
 

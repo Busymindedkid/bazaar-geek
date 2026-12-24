@@ -1,4 +1,5 @@
 import {
+  FileSpreadsheet,
   Minus,
   Pencil,
   Plus,
@@ -9,35 +10,45 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ExcelImportModal } from '../components/ExcelImportModal';
 import { GlassCard } from '../components/GlassCard';
-import type { Product } from '../types';
+import type { ExcelConfirmResponse, Product } from '../types';
 import { formatNumber, formatToman, getStockStatus } from '../utils/formatters';
 
 interface ProductsPageProps {
   products: Product[];
+  canCreate: boolean;
+  canDelete: boolean;
   onAddProduct: () => void;
   onEditProduct: (product: Product) => void;
   onDeleteProduct: (id: string) => void;
   onAdjustStock: (id: string, delta: number) => void;
   onOpenPricing: (productId: string) => void;
   onOpenSale: (productId: string) => void;
+  onRefresh: () => void;
+  onNotify: (type: 'success' | 'error' | 'info', title: string, description?: string) => void;
 }
 
 type StockFilter = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
 
 export function ProductsPage({
   products,
+  canCreate,
+  canDelete,
   onAddProduct,
   onEditProduct,
   onDeleteProduct,
   onAdjustStock,
   onOpenPricing,
   onOpenSale,
+  onRefresh,
+  onNotify,
 }: ProductsPageProps) {
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
+  const [excelOpen, setExcelOpen] = useState(false);
 
   const brands = useMemo(() => {
     const unique = new Set(products.map((p) => p.brand));
@@ -87,14 +98,26 @@ export function ProductsPage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onAddProduct}
-          className="fab-blue inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02]"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2.2} />
-          اضافه کردن محصول
-        </button>
+        {canCreate && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setExcelOpen(true)}
+              className="glass-pill inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-white/95"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              ورود از اکسل
+            </button>
+            <button
+              type="button"
+              onClick={onAddProduct}
+              className="fab-blue inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.2} />
+              اضافه کردن محصول
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Lightweight Summary Pills */}
@@ -292,16 +315,18 @@ export function ProductsPage({
                             <button
                               type="button"
                               onClick={() => onEditProduct(product)}
+                              disabled={!canCreate}
                               title="ویرایش"
-                              className="rounded-full p-2 text-slate-600 transition-colors hover:bg-slate-100"
+                              className="rounded-full p-2 text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-35"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setPendingDelete(product)}
+                              disabled={!canDelete}
                               title="حذف"
-                              className="rounded-full p-2 text-rose-500 transition-colors hover:bg-rose-50"
+                              className="rounded-full p-2 text-rose-500 transition-colors hover:bg-rose-50 disabled:opacity-35"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -433,6 +458,20 @@ export function ProductsPage({
           </>
         )}
       </GlassCard>
+
+      <ExcelImportModal
+        open={excelOpen}
+        onClose={() => setExcelOpen(false)}
+        onError={(msg) => onNotify('error', 'خطا در ورود فایل Excel', msg)}
+        onImported={(res: ExcelConfirmResponse) => {
+          onNotify(
+            'success',
+            'ورود از اکسل انجام شد',
+            `${formatNumber(res.inserted_count)} ثبت شد، ${formatNumber(res.skipped_duplicate_count)} تکراری رد شد.`
+          );
+          onRefresh();
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}

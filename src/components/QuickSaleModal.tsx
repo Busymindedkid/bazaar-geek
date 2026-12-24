@@ -1,16 +1,17 @@
 import { ShoppingBag, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { NewSaleInput } from '../hooks/useBazaarStore';
-import type { Customer, Product } from '../types';
+import type { CustomerSummary, Product } from '../types';
 import { formatNumber, formatToman, parseNumericInput } from '../utils/formatters';
 
 interface QuickSaleModalProps {
   open: boolean;
   products: Product[];
-  customers: Customer[];
+  customers: CustomerSummary[];
   initialProductId?: string | null;
   onClose: () => void;
-  onConfirmSale: (input: NewSaleInput) => boolean;
+  onConfirmSale: (input: NewSaleInput) => Promise<boolean> | boolean;
 }
 
 export function QuickSaleModal({
@@ -26,6 +27,7 @@ export function QuickSaleModal({
   const [quantity, setQuantity] = useState(1);
   const [unitPrice, setUnitPrice] = useState('');
   const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -69,19 +71,21 @@ export function QuickSaleModal({
     }
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const ok = onConfirmSale({
+    setSubmitting(true);
+    const ok = await onConfirmSale({
       productId,
       customerId,
       quantity,
       unitSalePrice: parsedPrice,
       note,
     });
+    setSubmitting(false);
     if (ok) onClose();
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-xs"
       role="dialog"
@@ -223,14 +227,15 @@ export function QuickSaleModal({
             </button>
             <button
               type="submit"
-              disabled={!selectedProduct || selectedProduct.stock <= 0}
+              disabled={submitting || !selectedProduct || selectedProduct.stock <= 0}
               className="fab-blue rounded-full px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              تأیید و ثبت فروش
+              {submitting ? 'در حال ثبت...' : 'تأیید و ثبت فروش'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

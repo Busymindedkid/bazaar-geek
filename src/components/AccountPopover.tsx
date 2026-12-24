@@ -1,14 +1,25 @@
-import { RotateCcw, ShieldCheck, Store, UserRound } from 'lucide-react';
+import { LogOut, Server, ShieldCheck, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { getApiBaseUrl } from '../services/api';
+import type { AuthUser, Permission } from '../types';
 
 interface AccountPopoverProps {
-  onResetDemoData: () => void;
+  user: AuthUser;
+  onLogout: () => void;
   totalProducts: number;
   totalSales: number;
 }
 
+const PERM_LABELS: Record<Permission, string> = {
+  view: 'مشاهده',
+  create: 'ثبت',
+  delete: 'حذف',
+  admin: 'مدیر (Admin)',
+};
+
 export function AccountPopover({
-  onResetDemoData,
+  user,
+  onLogout,
   totalProducts,
   totalSales,
 }: AccountPopoverProps) {
@@ -55,17 +66,26 @@ export function AccountPopover({
         <div className="glass-panel-strong animate-fade-in absolute top-14 right-0 z-50 w-72 rounded-3xl p-4 text-right">
           <div className="flex items-center gap-3 pb-3.5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-200/80 to-indigo-200/70 text-slate-700">
-              <Store className="h-5 w-5" strokeWidth={1.8} />
+              <UserRound className="h-5 w-5" strokeWidth={1.8} />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-800">
-                فروشگاه بازار گیک
-              </p>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                <ShieldCheck className="h-3.5 w-3.5 text-sky-600" />
-                حالت نمایشی (بدون ورود واقعی)
+              <p className="truncate text-sm font-semibold text-slate-800">{user.fullName}</p>
+              <p dir="ltr" className="text-right text-[11px] text-slate-500">
+                @{user.username}
               </p>
             </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1 pb-3">
+            {user.permissions.map((perm) => (
+              <span
+                key={perm}
+                className="inline-flex items-center gap-1 rounded-full bg-indigo-50/90 px-2 py-0.5 text-[10px] font-semibold text-indigo-700"
+              >
+                <ShieldCheck className="h-3 w-3" />
+                {PERM_LABELS[perm] ?? perm}
+              </span>
+            ))}
           </div>
 
           <div className="grid grid-cols-2 gap-2 border-y border-slate-200/70 py-3 text-center">
@@ -79,24 +99,27 @@ export function AccountPopover({
               <p className="tabular-nums text-base font-bold text-slate-800">
                 {totalSales.toLocaleString('fa-IR')}
               </p>
-              <p className="text-[11px] text-slate-500">فاکتور نمایشی</p>
+              <p className="text-[11px] text-slate-500">فاکتور ثبت‌شده</p>
             </div>
           </div>
 
-          <p className="mt-3 text-[11px] leading-5 text-slate-500">
-            تمامی اطلاعات در حافظه محلی مرورگر (localStorage) نگهداری می‌شوند.
+          <p className="mt-3 flex items-center gap-1.5 text-[10px] text-slate-500">
+            <Server className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+            <span dir="ltr" className="truncate">
+              {getApiBaseUrl()}
+            </span>
           </p>
 
           <button
             type="button"
             onClick={() => {
-              onResetDemoData();
+              onLogout();
               setOpen(false);
             }}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200/80 bg-rose-50/75 px-3 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-100/80"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            بازنشانی داده‌های نمایشی
+            <LogOut className="h-3.5 w-3.5" />
+            خروج از حساب کاربری
           </button>
         </div>
       )}
